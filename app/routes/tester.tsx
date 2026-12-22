@@ -6,6 +6,7 @@ import { KEYS } from "~/keyverse/keys";
 import { DURATIONS, LANGUAGES, LANG_INDEX } from "~/keyverse/languages";
 import { GhostButton, OutlineButton, PanelTitle, SectionTitle, Segmented, cx } from "~/components/ui";
 import { useNow } from "~/components/TypingDeck";
+import { useT, type MessageKey } from "~/keyverse/i18n";
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Keyboard Tester · Keyverse" }];
@@ -23,15 +24,16 @@ function Count({ value }: { value: number }) {
 
 export default function Tester() {
   const store = useStore();
+  const t = useT();
   const testTab = useKv((s) => s.testTab);
   return (
     <div className="flex flex-col gap-[18px]">
-      <PanelTitle>Keyboard Tester</PanelTitle>
+      <PanelTitle>{t("tester.title")}</PanelTitle>
       <Segmented
         id="test-tab"
-        label="Tester mode"
+        label={t("tester.title")}
         value={testTab}
-        options={[["keys", "Key test"], ["typing", "Typing test"]]}
+        options={[["keys", t("tester.keyTab")], ["typing", t("tester.typingTab")]]}
         onChange={(v) => store.setTestTab(v)}
       />
       <AnimatePresence mode="wait" initial={false}>
@@ -52,32 +54,33 @@ export default function Tester() {
 
 function KeyTest() {
   const store = useStore();
+  const t = useT();
   const tested = useKv((s) => s.tested);
   const test = useKv((s) => s.test);
   const held = useKv((s) => Object.keys(s.down).length);
   const done = Object.keys(tested).length;
   const count = KEYS.length;
   const rows: [string, string | number][] = [
-    ["code", test.code || "Press a key"],
-    ["key", test.key || "-"],
-    ["location", test.loc || "-"],
-    ["last hold", test.hold || "-"],
-    ["held now", held],
-    ["most at once", test.max],
+    [t("tester.code"), test.code || t("tester.pressAKey")],
+    [t("tester.key"), test.key || "-"],
+    [t("tester.location"), test.loc ? t(`loc.${test.loc.toLowerCase()}` as MessageKey) : "-"],
+    [t("tester.lastHold"), test.hold || "-"],
+    [t("tester.heldNow"), held],
+    [t("tester.mostAtOnce"), test.max],
   ];
   return (
     <>
       <div className="flex flex-col gap-2">
         <div className="flex items-baseline gap-2">
           <span className="text-[44px] leading-none font-extrabold tracking-[-0.03em]"><Count value={done} /></span>
-          <span className="text-muted">of {count} keys tested</span>
+          <span className="text-muted">{t("tester.ofKeys", { n: count })}</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-[3px] bg-edge">
           <motion.div className="h-1.5 bg-lime" initial={false} animate={{ width: `${(done / count) * 100}%` }} transition={{ type: "spring", stiffness: 160, damping: 24 }} />
         </div>
         {done === count && (
           <motion.p initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="m-0 font-mono text-[13px] text-lime">
-            Every key works.
+            {t("tester.allWork")}
           </motion.p>
         )}
       </div>
@@ -92,10 +95,13 @@ function KeyTest() {
         ))}
       </dl>
       <div className="flex flex-col gap-1.5 text-[13px] text-muted">
-        <span><span className="text-cyan">Cyan</span> is held down, <span className="text-lime">lime</span> has been tested.</span>
-        <span>Your system may keep some keys for itself, such as Meta or F11. Click those on the board to mark them.</span>
+        <span className="flex flex-wrap gap-x-4 gap-y-1">
+          <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-cyan" />{t("tester.heldDown")}</span>
+          <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-lime" />{t("tester.tested")}</span>
+        </span>
+        <span>{t("tester.systemKeys")}</span>
       </div>
-      <OutlineButton onClick={() => store.resetTest()}>Start over</OutlineButton>
+      <OutlineButton onClick={() => store.resetTest()}>{t("tester.startOver")}</OutlineButton>
     </>
   );
 }
@@ -120,6 +126,7 @@ function TypingTest() {
 
 function RunSetup() {
   const store = useStore();
+  const t = useT();
   const lang = useKv((s) => s.run.lang);
   const duration = useKv((s) => s.run.duration);
   const best = useKv((s) => s.run.best);
@@ -127,8 +134,8 @@ function RunSetup() {
   return (
     <>
       <div className="flex flex-col gap-2.5">
-        <SectionTitle>Language</SectionTitle>
-        <div role="group" aria-label="Language" className="grid grid-cols-2 gap-1.5">
+        <SectionTitle>{t("run.language")}</SectionTitle>
+        <div role="group" aria-label={t("run.language")} className="grid grid-cols-2 gap-1.5">
           {LANGUAGES.map((l) => {
             const on = l.id === lang;
             return (
@@ -155,16 +162,16 @@ function RunSetup() {
         <AnimatePresence initial={false}>
           {info?.needs && (
             <motion.p key={info.id} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="m-0 overflow-hidden text-[13px] text-[#D9F99D]">
-              {info.needs}
+              {t(`needs.${info.id}` as MessageKey)}
             </motion.p>
           )}
         </AnimatePresence>
       </div>
       <div className="flex flex-col gap-2.5">
-        <SectionTitle>Duration</SectionTitle>
+        <SectionTitle>{t("run.duration")}</SectionTitle>
         <Segmented
           id="run-duration"
-          label="Duration"
+          label={t("run.duration")}
           value={String(duration)}
           options={DURATIONS.map(([s, t]) => [String(s), t])}
           onChange={(v) => store.setRunOpts({ duration: Number(v) })}
@@ -177,10 +184,10 @@ function RunSetup() {
         whileTap={{ scale: 0.97 }}
         className="min-h-12 rounded-lg border-0 bg-lime text-base font-semibold text-ink shadow-[0_6px_24px_-8px_rgba(163,230,53,.6)]"
       >
-        Start in {info?.name ?? "English"}
+        {t("run.start", { name: info?.name ?? "English" })}
       </motion.button>
       <p className="m-0 text-[13px] text-muted">
-        {best[lang] ? <>Your best in {info?.name}: <span className="font-mono text-lime">{best[lang]} {info?.cjk ? "CPM" : "WPM"}</span></> : "The text appears in the box below. The clock starts with your first key."}
+        {best[lang] ? <>{t("run.best", { name: info?.name ?? "" })} <span className="font-mono text-lime">{best[lang]} {info?.cjk ? "CPM" : "WPM"}</span></> : t("run.setupHint")}
       </p>
     </>
   );
@@ -188,6 +195,7 @@ function RunSetup() {
 
 function RunLive() {
   const store = useStore();
+  const t = useT();
   const run = useKv((s) => s.run);
   const text = useKv((s) => s.text);
   const now = useNow(run.phase === "running", 100);
@@ -205,27 +213,27 @@ function RunLive() {
     <>
       <div className="flex items-center justify-between font-mono text-[13px] text-muted">
         <span>{info?.name} · {run.duration}s</span>
-        <span className={run.phase === "running" ? "text-lime" : "text-[#D9F99D]"}>{run.phase === "running" ? "Running" : "Ready"}</span>
+        <span className={run.phase === "running" ? "text-lime" : "text-[#D9F99D]"}>{run.phase === "running" ? t("run.running") : t("run.ready")}</span>
       </div>
       <div className="flex items-end justify-between gap-3">
         <div className="flex flex-col">
           <span className={cx("text-[64px] leading-none font-extrabold tracking-[-0.04em] tabular-nums", left <= 5 && run.phase === "running" ? "text-rose-300" : "text-fg")}>
             {Math.ceil(left)}
           </span>
-          <span className="text-[13px] text-muted">seconds left</span>
+          <span className="text-[13px] text-muted">{t("run.secondsLeft")}</span>
         </div>
         <div className="grid grid-cols-2 gap-x-5 gap-y-1 text-right font-mono text-[13px]">
           <span className="text-2xl font-bold text-fg tabular-nums">{run.phase === "running" ? speed : "-"}</span>
           <span className="text-2xl font-bold text-fg tabular-nums">{accuracy}%</span>
           <span className="text-muted">{info?.cjk ? "CPM" : "WPM"}</span>
-          <span className="text-muted">accuracy</span>
+          <span className="text-muted">{t("deck.accuracy")}</span>
         </div>
       </div>
       <div className="h-1.5 overflow-hidden rounded-[3px] bg-edge">
         <motion.div className="h-1.5 bg-lime" initial={false} animate={{ width: `${(elapsed / run.duration) * 100}%` }} transition={{ duration: 0.12, ease: "linear" }} />
       </div>
       <div className="flex items-center gap-2 text-[13px] text-muted">
-        <span>Text</span>
+        <span>{t("run.text")}</span>
         <div className="h-1 flex-1 overflow-hidden rounded-sm bg-edge">
           <motion.div className="h-1 bg-[#D9F99D]" initial={false} animate={{ width: `${progress * 100}%` }} />
         </div>
@@ -233,13 +241,13 @@ function RunLive() {
       </div>
       <p className="m-0 text-[13px] text-muted">
         {run.phase === "ready"
-          ? "Type the highlighted text in the box below. The clock starts with your first key."
-          : "Keep going. Mistakes show in red; Backspace fixes them."}
-        {info?.needs && <span className="mt-1 block text-[#D9F99D]">{info.needs}</span>}
+          ? t("run.readyHint")
+          : t("run.goingHint")}
+        {info?.needs && <span className="mt-1 block text-[#D9F99D]">{t(`needs.${info.id}` as MessageKey)}</span>}
       </p>
       <div className="grid grid-cols-2 gap-2">
-        <GhostButton onClick={() => store.startRun()}>Restart</GhostButton>
-        <GhostButton onClick={() => store.stopRun()}>Stop</GhostButton>
+        <GhostButton onClick={() => store.startRun()}>{t("run.restart")}</GhostButton>
+        <GhostButton onClick={() => store.stopRun()}>{t("run.stop")}</GhostButton>
       </div>
     </>
   );
@@ -247,6 +255,7 @@ function RunLive() {
 
 function RunResults() {
   const store = useStore();
+  const t = useT();
   const run = useKv((s) => s.run);
   const r = run.result;
   const info = LANG_INDEX[run.lang];
@@ -255,11 +264,11 @@ function RunResults() {
   const unit = info?.cjk ? "CPM" : "WPM";
   const rows: [string, string | number][] = [
     [info?.cjk ? "WPM" : "CPM", info?.cjk ? r.wpm : r.cpm],
-    ["accuracy", r.accuracy + "%"],
-    ["correct", r.correct],
-    ["errors", r.errors],
-    ["time", r.seconds + "s"],
-    ["best", (run.best[run.lang] || main) + " " + unit],
+    [t("deck.accuracy"), r.accuracy + "%"],
+    [t("run.correct"), r.correct],
+    [t("run.errors"), r.errors],
+    [t("run.time"), r.seconds + "s"],
+    [t("run.bestRow"), (run.best[run.lang] || main) + " " + unit],
   ];
   return (
     <>
@@ -267,7 +276,7 @@ function RunResults() {
         <span>{info?.name} · {run.duration}s</span>
         {r.best && (
           <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 500, damping: 18 }} className="rounded bg-lime px-2 py-0.5 font-semibold text-ink">
-            New best!
+            {t("run.newBest")}
           </motion.span>
         )}
       </div>
@@ -285,9 +294,9 @@ function RunResults() {
       </dl>
       <div className="grid grid-cols-2 gap-2">
         <motion.button type="button" onClick={() => store.startRun()} whileTap={{ scale: 0.97 }} className="min-h-11 rounded-lg border-0 bg-lime font-semibold text-ink">
-          Try again
+          {t("run.again")}
         </motion.button>
-        <GhostButton onClick={() => { store.stopRun(); store.setText(""); }}>Languages</GhostButton>
+        <GhostButton onClick={() => { store.stopRun(); store.setText(""); }}>{t("run.languages")}</GhostButton>
       </div>
     </>
   );

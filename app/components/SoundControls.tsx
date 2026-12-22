@@ -3,16 +3,18 @@ import { AnimatePresence, motion } from "motion/react";
 import { useKv, useStore } from "~/keyverse/store";
 import { SOUND_PROFILES } from "~/keyverse/sound";
 import { Slider, cx } from "./ui";
+import { useT, type MessageKey } from "~/keyverse/i18n";
 
 /** Profile picker and volume: each pick plays a short sample. */
 export function SoundControls() {
   const store = useStore();
+  const t = useT();
   const sound = useKv((s) => s.sound);
   const off = sound.profile === "off";
   return (
     <div className="flex flex-col gap-3">
-      <div role="group" aria-label="Typing sound" className="grid grid-cols-2 gap-1.5">
-        {SOUND_PROFILES.map(([id, label, hint]) => {
+      <div role="group" aria-label={t("sound.title")} className="grid grid-cols-2 gap-1.5">
+        {SOUND_PROFILES.map(([id]) => {
           const on = sound.profile === id;
           return (
             <motion.button
@@ -28,16 +30,16 @@ export function SoundControls() {
             >
               <span className="flex items-center gap-1.5 text-sm font-medium">
                 {on && !off && <Bars />}
-                {label}
+                {t(`sound.${id}` as MessageKey)}
               </span>
-              <span className="text-[11px] leading-tight text-faint">{hint}</span>
+              <span className="text-[11px] leading-tight text-faint">{t(`sound.${id}.hint` as MessageKey)}</span>
             </motion.button>
           );
         })}
       </div>
       <div className={cx("transition-opacity", off && "pointer-events-none opacity-40")}>
         <Slider
-          label="Volume"
+          label={t("sound.volume")}
           value={sound.volume}
           min={0}
           max={1}
@@ -51,7 +53,7 @@ export function SoundControls() {
         onClick={() => store.audio.preview()}
         className="min-h-10 rounded-lg border-0 bg-edge text-[13px] disabled:opacity-40"
       >
-        Play a sample
+        {t("sound.sample")}
       </button>
     </div>
   );
@@ -91,6 +93,7 @@ function SpeakerIcon({ muted }: { muted: boolean }) {
 
 /** Header button that opens the sound settings in a popover. */
 export function SoundButton() {
+  const t = useT();
   const off = useKv((s) => s.sound.profile === "off");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -108,7 +111,7 @@ export function SoundButton() {
     <div ref={ref} className="relative">
       <motion.button
         type="button"
-        aria-label="Typing sound settings"
+        aria-label={t("sound.button")}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((o) => !o)}
@@ -121,14 +124,14 @@ export function SoundButton() {
         {open && (
           <motion.div
             role="dialog"
-            aria-label="Typing sound"
+            aria-label={t("sound.title")}
             initial={{ opacity: 0, y: -6, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 500, damping: 34 }}
             className="absolute top-[calc(100%+8px)] right-0 z-50 box-border w-[300px] origin-top-right rounded-[14px] border border-edge bg-panel p-4 shadow-[0_18px_40px_rgba(0,0,0,.55)]"
           >
-            <h2 className="m-0 mb-3 text-sm font-semibold">Typing sound</h2>
+            <h2 className="m-0 mb-3 text-sm font-semibold">{t("sound.title")}</h2>
             <SoundControls />
           </motion.div>
         )}
