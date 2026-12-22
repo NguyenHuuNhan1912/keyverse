@@ -5,7 +5,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
-import { FIELD, INDEX, KEYS, THEMES } from "./keys";
+import { FIELD, INDEX, KEYS, LAYOUT, THEMES } from "./keys";
 import { LIGHT, QUALITY, type LightCfg, type Quality, type Tool, type View } from "./config";
 
 export interface EngineCallbacks {
@@ -19,9 +19,9 @@ export interface EngineCallbacks {
   focus?(): void;
 }
 
-const COUNT = KEYS.length;
+// KEYS, FIELD and LAYOUT follow the chosen layout; an Engine is rebuilt whenever it changes.
 /** Outer size of the case. */
-const CASE = { w: FIELD.w + 0.9, d: FIELD.d + 0.9 };
+const CASE = () => ({ w: FIELD.w + 0.9, d: FIELD.d + 0.9 });
 /** Key travel per unit of `quality.travel`, cap base height, and per-row sculpt. */
 const TRAVEL = 0.2;
 const CAP_Y = 0.66;
@@ -69,7 +69,7 @@ function computeLeds(out: Float32Array, st: LedState) {
   }
   const [dx, dz] = DIRS[cfg.direction] || DIRS.right;
   const inten = cfg.intensity;
-  for (let i = 0; i < COUNT; i++) {
+  for (let i = 0; i < KEYS.length; i++) {
     const k = KEYS[i];
     const fx = k.x / FIELD.w, fz = k.z / FIELD.d;
     const along = (fx - 0.5) * dx + (fz - 0.5) * dz + 0.5;
@@ -155,8 +155,8 @@ function ring(hw: number, hd: number, r: number, y: number): number[][] {
  * A sculpted keycap of width w: a lofted skirt, a rounded rim and a dished top
  * (the space bar is convex). aH is the normalised height, aEdge marks the rim.
  */
-function capGeometry(w: number, space: boolean): THREE.BufferGeometry {
-  const hw = w / 2 - 0.035, hd = 0.465, lean = -0.035;
+function capGeometry(w: number, space: boolean, h = 1): THREE.BufferGeometry {
+  const hw = w / 2 - 0.035, hd = h / 2 - 0.035, lean = -0.035;
   const rings: { p: number[][]; h: number; edge: number }[] = [];
   const add = (y: number, inset: number, r: number, h: number, edge: number) =>
     rings.push({ p: ring(hw - inset, hd - inset, r, y).map(([x, yy, z]) => [x, yy, z + lean * h]), h, edge });
@@ -172,7 +172,7 @@ function capGeometry(w: number, space: boolean): THREE.BufferGeometry {
     add(0.52, inset, r, 1, edge);
     for (const p of rings[rings.length - 1].p) {
       const ex = Math.max(0, Math.abs(p[0]) - (w - 1) / 2) / 0.31;
-      const ez = (p[2] - lean) / 0.31;
+      const ez = Math.max(0, Math.abs(p[2] - lean) - (h - 1) / 2) / 0.31;
       p[1] = 0.52 + dish * Math.max(0, 1 - ex * ex - ez * ez);
     }
   };
@@ -205,7 +205,8 @@ function capGeometry(w: number, space: boolean): THREE.BufferGeometry {
   for (let i = 8 * n; i < pos.length / 3; i++) {
     const x = pos[i * 3], z = pos[i * 3 + 2] - lean;
     const ax = Math.max(0, Math.abs(x) - (w - 1) / 2) * Math.sign(x);
-    v.set((2 * dish * ax) / 0.0961, 1, (2 * dish * z) / 0.0961).normalize();
+    const az = Math.max(0, Math.abs(z) - (h - 1) / 2) * Math.sign(z);
+    v.set((2 * dish * ax) / 0.0961, 1, (2 * dish * az) / 0.0961).normalize();
     nrm.setXYZ(i, v.x, v.y, v.z);
   }
   return g;
@@ -215,8 +216,9 @@ function capGeometry(w: number, space: boolean): THREE.BufferGeometry {
 function legendAtlas() {
   const C = 192;
   const canvas = document.createElement("canvas");
+  const rows = Math.ceil(KEYS.length / 10);
   canvas.width = C * 10;
-  canvas.height = C * 9;
+  canvas.height = C * rows;
   const ctx = canvas.getContext("2d")!;
   const draw = () => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -233,7 +235,7 @@ function legendAtlas() {
         font(44);
         ctx.fillText(k.alt, left, cy + C * 0.32);
         ctx.fillText(k.label, left, cy + C * 0.62);
-      } else if (/^Key/.test(k.code)) {
+      } else if (/^(Key|Numpad\d)/.test(k.code)) {
         font(66);
         ctx.fillText(k.label, left, cy + C * 0.4);
       } else if (/^Arrow/.test(k.code)) {
@@ -253,11 +255,11 @@ function legendAtlas() {
   tex.flipY = false;
   tex.anisotropy = 8;
   document.fonts?.load('600 60px "Geist Mono"').then(() => { draw(); tex.needsUpdate = true; }).catch(() => {});
-  return { tex, cell: (i: number) => [(i % 10) / 10, Math.floor(i / 10) / 9, 1 / 10, 1 / 9] };
+  return { tex, cell: (i: number) => [(i % 10) / 10, Math.floor(i / 10) / rows, 1 / 10, 1 / rows] };
 }
 
 /** The name printed across the space bar. */
-export const SPACE_LEGEND = "Huu Nhan";
+export const SPACE_LEGEND = "Nguyen Huu Nhan";
 
 /** A legend as wide as the space bar, with the name centred and letter-spaced. */
 function spaceLegend(width: number) {
@@ -300,10 +302,10 @@ function capMaterial(atlas: THREE.Texture, uniforms: { uLegend: { value: number 
     Object.assign(sh.uniforms, uniforms, { uAtlas: { value: atlas }, uSpan: { value: span } });
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
-        attribute float aH; attribute float aEdge; attribute vec4 aCell; attribute float aOff; attribute vec3 aLed; attribute vec3 aFlag; attribute vec3 aInk;
+        attribute float aH; attribute float aEdge; attribute vec4 aCell; attribute vec2 aOff; attribute vec3 aLed; attribute vec3 aFlag; attribute vec3 aInk;
         varying float vH; varying float vEdge; varying vec4 vCell; varying vec2 vQ; varying vec3 vLed; varying vec3 vFlag; varying vec3 vInk;`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
-        vH=aH; vEdge=aEdge; vCell=aCell; vLed=aLed; vFlag=aFlag; vInk=aInk; vQ=vec2(position.x-aOff, position.z)+0.5;`);
+        vH=aH; vEdge=aEdge; vCell=aCell; vLed=aLed; vFlag=aFlag; vInk=aInk; vQ=vec2(position.x, position.z)-aOff+0.5;`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>
         uniform sampler2D uAtlas; uniform float uLegend; uniform float uSpan;
@@ -311,7 +313,7 @@ function capMaterial(atlas: THREE.Texture, uniforms: { uLegend: { value: number 
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec2 q=clamp(vec2(vQ.x/uSpan, vQ.y),0.01,0.99);
         float ink=texture2D(uAtlas, vCell.xy+q*vCell.zw).r*smoothstep(0.96,0.985,vH);
-        ink*=step(0.0,vQ.x)*step(vQ.x,uSpan);
+        ink*=step(0.0,vQ.x)*step(vQ.x,uSpan)*step(0.0,vQ.y)*step(vQ.y,1.0);
         diffuseColor.rgb=mix(diffuseColor.rgb, vInk, ink);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         float skirt=pow(clamp(1.0-vH,0.0,1.0),2.2);
@@ -365,19 +367,19 @@ interface Mats {
 function buildCase(m: Mats) {
   const group = new THREE.Group();
   const b = 0.07;
-  const frameShape = roundedRect(CASE.w - b * 2, CASE.d - b * 2, 0.42);
+  const frameShape = roundedRect(CASE().w - b * 2, CASE().d - b * 2, 0.42);
   frameShape.holes.push(roundedRect(FIELD.w + 0.16 + b * 2, FIELD.d + 0.16 + b * 2, 0.16));
   const frame = slab(frameShape, 0.56, b, m.body);
   frame.position.y = 0.36;
-  const trim = slab(roundedRect(CASE.w - 0.1, CASE.d - 0.1, 0.42), 0.07, 0, m.trim);
+  const trim = slab(roundedRect(CASE().w - 0.1, CASE().d - 0.1, 0.42), 0.07, 0, m.trim);
   trim.position.y = 0.3;
-  const bottom = slab(roundedRect(CASE.w - b * 2, CASE.d - b * 2, 0.42), 0.32, b, m.body);
+  const bottom = slab(roundedRect(CASE().w - b * 2, CASE().d - b * 2, 0.42), 0.32, b, m.body);
   bottom.position.y = -0.01;
   const plate = slab(roundedRect(FIELD.w + 0.4, FIELD.d + 0.4, 0.2), 0.06, 0, m.plate);
   plate.position.y = 0.4;
   group.add(frame, trim, bottom, plate);
 
-  const back = -CASE.d / 2;
+  const back = -CASE().d / 2;
   const pts = [new THREE.Vector3(-5.2, 0.24, back + 0.1), new THREE.Vector3(-5.2, 0.22, back - 0.8)];
   for (let i = 0; i <= 260; i++) {
     const t = i / 260, a = t * Math.PI * 2 * 18;
@@ -480,8 +482,8 @@ export class Engine {
   quality: Quality = { ...QUALITY };
   overrides: Record<string, string> = {};
   tester: Record<string, boolean> | null = null;
-  pressed = new Uint8Array(COUNT);
-  heat = new Float32Array(COUNT);
+  pressed = new Uint8Array(KEYS.length);
+  heat = new Float32Array(KEYS.length);
   ripples: Ripple[] = [];
   time = 3;
 
@@ -509,10 +511,10 @@ export class Engine {
   private ray = new THREE.Raycaster();
   private tmpColor = new THREE.Color();
 
-  private pos = new Float32Array(COUNT);
-  private vel = new Float32Array(COUNT);
-  private led = new Float32Array(COUNT * 3);
-  private target = new Float32Array(COUNT * 3);
+  private pos = new Float32Array(KEYS.length);
+  private vel = new Float32Array(KEYS.length);
+  private led = new Float32Array(KEYS.length * 3);
+  private target = new Float32Array(KEYS.length * 3);
   private selected = new Set<string>();
   private hover = -1;
   private energy = 0;
@@ -624,7 +626,7 @@ export class Engine {
     key.shadow.radius = 5;
     key.shadow.bias = -4e-4;
     key.shadow.normalBias = 0.03;
-    Object.assign(key.shadow.camera, { left: -11, right: 11, top: 8, bottom: -8, near: 2, far: 32 });
+    Object.assign(key.shadow.camera, { left: -14, right: 14, top: 9, bottom: -9, near: 2, far: 34 });
     const fill = new THREE.DirectionalLight("#8fa6ff", 0.45);
     fill.position.set(8, 7, 9);
     s.add(key, fill);
@@ -642,7 +644,7 @@ export class Engine {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { t: { value: this.spillTex }, half_: { value: new THREE.Vector2(CASE.w / 2, CASE.d / 2) }, gain: { value: 1 } },
+      uniforms: { t: { value: this.spillTex }, half_: { value: new THREE.Vector2(CASE().w / 2, CASE().d / 2) }, gain: { value: 1 } },
       vertexShader: "varying vec2 p; void main(){ p=vec2(position.x,-position.y); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
       fragmentShader: `uniform sampler2D t; uniform vec2 half_; uniform float gain; varying vec2 p;
         void main(){ vec2 q=abs(p)-half_+0.4; float d=length(max(q,0.0)); vec3 c=vec3(0.0);
@@ -684,19 +686,20 @@ export class Engine {
     // One instanced mesh per cap width.
     const byWidth = new Map<string | number, number[]>();
     KEYS.forEach((k, i) => {
-      const key = k.code === "Space" ? "space" : k.w;
+      const key = k.code === "Space" ? "space" : `${k.w}x${k.h}`;
       if (!byWidth.has(key)) byWidth.set(key, []);
       byWidth.get(key)!.push(i);
     });
     for (const [key, list] of byWidth) {
-      const w = KEYS[list[0]].w;
-      const geo = capGeometry(w, key === "space");
+      const { w, h } = KEYS[list[0]];
+      const geo = capGeometry(w, key === "space", h);
       const n = list.length;
-      const cells = new Float32Array(n * 4), offs = new Float32Array(n);
+      const cells = new Float32Array(n * 4), offs = new Float32Array(n * 2);
       const space = key === "space";
       list.forEach((ki, j) => {
         cells.set(space ? [0, 0, 1, 1] : atlas.cell(ki), j * 4);
-        offs[j] = -(w - 1) / 2;
+        // Legends sit in the top-left 1u of wide and tall caps.
+        offs.set([-(w - 1) / 2, -(h - 1) / 2], j * 2);
         this.slot[ki] = { g: this.groups.length, j };
       });
       const attr = (name: string, arr: Float32Array, size: number, dynamic = false) => {
@@ -706,7 +709,7 @@ export class Engine {
         return a;
       };
       attr("aCell", cells, 4);
-      attr("aOff", offs, 1);
+      attr("aOff", offs, 2);
       const led = attr("aLed", new Float32Array(n * 3), 3, true);
       const flag = attr("aFlag", new Float32Array(n * 3), 3, true);
       const ink = attr("aInk", new Float32Array(n * 3), 3);
@@ -719,11 +722,11 @@ export class Engine {
       this.groups.push({ mesh, list, led, flag, ink });
     }
 
-    const switches = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.24, 0.62), m.sw, COUNT);
+    const switches = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.24, 0.62), m.sw, KEYS.length);
     this.glow = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }),
-      COUNT,
+      KEYS.length,
     );
     this.glow.frustumCulled = false;
     const o = this.dummy, black = new THREE.Color(0);
@@ -732,7 +735,7 @@ export class Engine {
       o.position.set(k.x, 0.56, k.z);
       o.updateMatrix();
       switches.setMatrixAt(i, o.matrix);
-      o.scale.set(k.w + 0.55, 1, 1.55);
+      o.scale.set(k.w + 0.55, 1, k.h + 0.55);
       o.position.y = 0.475;
       o.updateMatrix();
       this.glow.setMatrixAt(i, o.matrix);
@@ -741,9 +744,11 @@ export class Engine {
     field.add(switches, this.glow);
 
     this.knob = buildKnob(m);
-    this.knob.position.set(15.75, 0.72, 0.5);
-    field.add(this.knob);
-    for (let i = 0; i < COUNT; i++) this.place(i);
+    if (LAYOUT.knob) {
+      this.knob.position.set(LAYOUT.knob[0], 0.72, LAYOUT.knob[1]);
+      field.add(this.knob);
+    }
+    for (let i = 0; i < KEYS.length; i++) this.place(i);
   }
 
   /** Moves cap i to its current travel. */
@@ -820,7 +825,7 @@ export class Engine {
     this.keyLight.castShadow = this.quality.shadows;
     this.uniforms.uLegend.value = this.quality.legend ? 1 : 0;
     this.renderer.shadowMap.needsUpdate = true;
-    for (let i = 0; i < COUNT; i++) this.place(i);
+    for (let i = 0; i < KEYS.length; i++) this.place(i);
     this.dirty = 3;
   }
 
@@ -829,7 +834,7 @@ export class Engine {
   private hit(e: PointerEvent): Hit {
     const r = this.renderer.domElement.getBoundingClientRect();
     this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.camera);
-    const hits = this.ray.intersectObjects([...this.groups.map((g) => g.mesh), this.knob.userData.hit], false);
+    const hits = this.ray.intersectObjects([...this.groups.map((g) => g.mesh), ...(LAYOUT.knob ? [this.knob.userData.hit] : [])], false);
     if (!hits.length) return null;
     const h = hits[0];
     if (h.object === this.knob.userData.hit) return "knob";
@@ -954,7 +959,7 @@ export class Engine {
       probe.updateMatrixWorld();
       let fits = true;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, 1.3]) {
-        p.set((sx * CASE.w) / 2, y, (sz * CASE.d) / 2).project(probe);
+        p.set((sx * CASE().w) / 2, y, (sz * CASE().d) / 2).project(probe);
         if (Math.abs(p.x) > maxX || Math.abs(p.y) > maxY) fits = false;
       }
       if (fits) break;
@@ -1011,7 +1016,7 @@ export class Engine {
     // Springy key travel.
     let moving = false;
     const sub = 4, h = dt / sub;
-    for (let i = 0; i < COUNT; i++) {
+    for (let i = 0; i < KEYS.length; i++) {
       const goal = this.pressed[i];
       let p = this.pos[i], v = this.vel[i];
       if (Math.abs(goal - p) > 5e-4 || Math.abs(v) > 0.005) {
@@ -1043,7 +1048,7 @@ export class Engine {
     const led = this.led, c = this.tmpColor;
     let change = 0;
     this.spillData.fill(0);
-    for (let i = 0; i < COUNT; i++) {
+    for (let i = 0; i < KEYS.length; i++) {
       const o = i * 3;
       const rate = this.pressed[i] || force ? 1 : follow;
       for (let ch = 0; ch < 3; ch++) {
@@ -1058,8 +1063,9 @@ export class Engine {
       (grp.flag.array as Float32Array).set([Math.max(this.pressed[i], this.heat[i] * 0.6), i === this.hover ? 1 : 0, this.selected.has(k.code) ? 1 : 0], j * 3);
       this.glow.setColorAt(i, c.setRGB(led[o] * 0.95, led[o + 1] * 0.95, led[o + 2] * 0.95));
       // Write this key's colour into every spill cell it covers.
-      const x0 = Math.max(0, Math.floor(k.x - k.w / 2)), x1 = Math.min(15, Math.ceil(k.x + k.w / 2) - 1);
-      const zr = Math.min(5, Math.floor(k.z / 1.05));
+      const sx = 16 / FIELD.w;
+      const x0 = Math.max(0, Math.floor((k.x - k.w / 2) * sx)), x1 = Math.min(15, Math.ceil((k.x + k.w / 2) * sx) - 1);
+      const zr = Math.min(5, Math.floor((k.z / FIELD.d) * 6));
       for (let x = x0; x <= x1; x++) {
         const s = (zr * 16 + x) * 4;
         for (let ch = 0; ch < 3; ch++) this.spillData[s + ch] = Math.max(this.spillData[s + ch], led[o + ch]);

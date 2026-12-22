@@ -1,6 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { Engine, webglAvailable } from "./engine";
-import { KEYS, INDEX, THEMES, charFor, codeForChar, resolve } from "./keys";
+import { KEYS, INDEX, LAYOUT, LAYOUT_INDEX, THEMES, charFor, codeForChar, resolve, setLayout as applyLayoutKeys } from "./keys";
 import { LIGHT, QUALITY, type LightCfg, type Quality, type View } from "./config";
 import { KeySound, SOUND, type SoundCfg } from "./sound";
 import { LANG_INDEX, buildText } from "./languages";
@@ -35,6 +35,8 @@ export interface KvState {
   cfg: LightCfg;
   over: Record<string, string>;
   theme: string;
+  /** Board size: "60", "65", "75", "tkl" or "full". */
+  layout: string;
   /** Picking a theme also sets the lighting colours that suit it. */
   matchLight: boolean;
   quality: Quality;
@@ -73,7 +75,7 @@ let uid = 0;
 export class KeyverseStore {
   state: KvState = {
     tab: "studio", rgbTab: "fx", tool: "select", view: "studio", narrow: false, noGL: false, ready: false,
-    cfg: { ...LIGHT }, over: {}, theme: "matcha", matchLight: true, quality: { ...QUALITY }, sound: { ...SOUND },
+    cfg: { ...LIGHT }, over: {}, theme: "matcha", layout: "75", matchLight: true, quality: { ...QUALITY }, sound: { ...SOUND },
     testTab: "keys", run: { lang: "en", duration: 30, phase: "idle", text: "", startAt: 0, result: null, best: {} },
     paint: "#A3E635", sel: [], pop: null,
     text: "", mir: { a: "", ins: "", ghost: "", b: "", n: 0, g: 0 }, wpm: 0, composing: false, focus: false, copied: "",
@@ -83,6 +85,7 @@ export class KeyverseStore {
   };
 
   eng: Engine | null = null;
+  private stage: HTMLElement | null = null;
   ta: HTMLTextAreaElement | null = null;
   mirror: HTMLDivElement | null = null;
   audio = new KeySound();
@@ -119,6 +122,7 @@ export class KeyverseStore {
         const old = JSON.parse(localStorage.getItem(OLD_KEY) || "{}") || {};
         saved = { quality: old.quality, sound: old.sound, typing: old.typing };
       }
+      if (saved.layout && LAYOUT_INDEX[saved.layout] && saved.layout !== LAYOUT.id) this.setLayout(saved.layout);
       this.set({
         cfg: { ...LIGHT, ...(saved.cfg || {}) },
         over: saved.over || {},
@@ -141,13 +145,14 @@ export class KeyverseStore {
 
   private save() {
     this.later("save", 300, () => {
-      const { cfg, over, theme, matchLight, quality, sound, run } = this.state;
+      const { cfg, over, theme, layout, matchLight, quality, sound, run } = this.state;
       const typing = { lang: run.lang, duration: run.duration, best: run.best };
-      try { localStorage.setItem(STORE_KEY, JSON.stringify({ cfg, over, theme, matchLight, quality, sound, typing })); } catch { /* ignore */ }
+      try { localStorage.setItem(STORE_KEY, JSON.stringify({ cfg, over, theme, layout, matchLight, quality, sound, typing })); } catch { /* ignore */ }
     });
   }
 
   attach(stage: HTMLElement) {
+    this.stage = stage;
     if (this.eng) return;
     if (!webglAvailable()) { this.set({ noGL: true }); return; }
     try {
@@ -545,6 +550,21 @@ export class KeyverseStore {
     this.eng?.setView(view);
   }
 
+  /** Swaps the board for another size; the 3D scene is rebuilt around the new keys. */
+  setLayout(id: string) {
+    if (!LAYOUT_INDEX[id]) return;
+    if (id === LAYOUT.id && id === this.state.layout) return;
+    applyLayoutKeys(id);
+    this.downAt = {};
+    this.set({ layout: id, down: {}, sel: [], pop: null });
+    if (this.eng && this.stage) {
+      this.eng.dispose();
+      this.eng = null;
+      this.attach(this.stage);
+    }
+    this.save();
+  }
+
   setTheme(theme: string) {
     this.set({ theme });
     this.eng?.setTheme(theme);
@@ -585,6 +605,7 @@ export class KeyverseStore {
     this.light(LIGHT);
     this.overrides(() => ({}));
     this.set({ matchLight: true });
+    this.setLayout("75");
     this.setTheme("matcha");
     this.qual(QUALITY);
     this.setSound(SOUND);
