@@ -1,5 +1,5 @@
-// US QWERTY 75% layout: 82 keys plus a knob in the top-right corner.
-// x / z are the cap centre in key units (1u = one standard cap), w is the cap width.
+// US QWERTY layouts, from a compact 60% to a full-size board with a number pad.
+// x / z are the cap centre in key units (1u = one standard cap), w / h are the cap width and depth.
 
 export type KeyKind = "alpha" | "mod" | "accent" | "fn";
 
@@ -9,13 +9,15 @@ export interface KeyDef {
   /** Shifted legend (top line), if any. */
   alt: string;
   w: number;
+  /** Depth in rows: 2 for the tall number-pad + and Enter. */
+  h: number;
   kind: KeyKind;
   row: number;
   x: number;
   z: number;
 }
 
-type Item = number | [code: string, label: string, w?: number, alt?: string, kind?: KeyKind];
+type Item = number | [code: string, label: string, w?: number, alt?: string, kind?: KeyKind, h?: number];
 
 /** Lays out one row; a bare number is a gap. */
 function row(z: number, r: number, x0: number, items: Item[]): KeyDef[] {
@@ -23,8 +25,8 @@ function row(z: number, r: number, x0: number, items: Item[]): KeyDef[] {
   const out: KeyDef[] = [];
   for (const it of items) {
     if (typeof it === "number") { x += it; continue; }
-    const [code, label, w = 1, alt = "", kind = "alpha"] = it;
-    out.push({ code, label, alt, w, kind, row: r, x: x + w / 2, z: z + 0.5 });
+    const [code, label, w = 1, alt = "", kind = "alpha", h = 1] = it;
+    out.push({ code, label, alt, w, h, kind, row: r, x: x + w / 2, z: z + h / 2 });
     x += w;
   }
   return out;
@@ -35,19 +37,108 @@ const letter = (c: string): Item => ["Key" + c, c];
 const digit = (d: number, alt: string): Item => ["Digit" + d, String(d), 1, alt];
 const fkey = (n: number): Item => ["F" + n, "F" + n, 1, "", n > 4 && n < 9 ? "mod" : "fn"];
 
-export const KEYS: readonly KeyDef[] = [
-  ...row(0, 0, 0, [["Escape", "esc", 1, "", "accent"], 0.25, fkey(1), fkey(2), fkey(3), fkey(4), 0.25, fkey(5), fkey(6), fkey(7), fkey(8), 0.25, fkey(9), fkey(10), fkey(11), fkey(12), 0.25, mod("Delete", "del")]),
-  ...row(1.25, 1, 0, [["Backquote", "`", 1, "~"], digit(1, "!"), digit(2, "@"), digit(3, "#"), digit(4, "$"), digit(5, "%"), digit(6, "^"), digit(7, "&"), digit(8, "*"), digit(9, "("), digit(0, ")"), ["Minus", "-", 1, "_"], ["Equal", "=", 1, "+"], mod("Backspace", "backspace", 2), 0.25, mod("Home", "home")]),
-  ...row(2.25, 2, 0, [mod("Tab", "tab", 1.5), ..."QWERTYUIOP".split("").map(letter), ["BracketLeft", "[", 1, "{"], ["BracketRight", "]", 1, "}"], ["Backslash", "\\", 1.5, "|", "mod"], 0.25, mod("PageUp", "pgup")]),
-  ...row(3.25, 3, 0, [mod("CapsLock", "caps", 1.75), ..."ASDFGHJKL".split("").map(letter), ["Semicolon", ";", 1, ":"], ["Quote", "'", 1, '"'], ["Enter", "enter", 2.25, "", "accent"], 0.25, mod("PageDown", "pgdn")]),
-  ...row(4.25, 4, 0, [mod("ShiftLeft", "shift", 2.25), ..."ZXCVBNM".split("").map(letter), ["Comma", ",", 1, "<"], ["Period", ".", 1, ">"], ["Slash", "/", 1, "?"], mod("ShiftRight", "shift", 1.75), 0.25, mod("ArrowUp", "\u2191"), mod("End", "end")]),
-  ...row(5.25, 5, 0, [mod("ControlLeft", "ctrl", 1.25), mod("MetaLeft", "meta", 1.25), mod("AltLeft", "alt", 1.25), ["Space", "", 6.25], mod("AltRight", "alt"), mod("MetaRight", "meta"), mod("ControlRight", "ctrl"), 0.25, mod("ArrowLeft", "\u2190"), mod("ArrowDown", "\u2193"), mod("ArrowRight", "\u2192")]),
+const esc: Item = ["Escape", "esc", 1, "", "accent"];
+const numRow = (first: Item): Item[] => [first, digit(1, "!"), digit(2, "@"), digit(3, "#"), digit(4, "$"), digit(5, "%"), digit(6, "^"), digit(7, "&"), digit(8, "*"), digit(9, "("), digit(0, ")"), ["Minus", "-", 1, "_"], ["Equal", "=", 1, "+"], mod("Backspace", "backspace", 2)];
+const tabRow: Item[] = [mod("Tab", "tab", 1.5), ..."QWERTYUIOP".split("").map(letter), ["BracketLeft", "[", 1, "{"], ["BracketRight", "]", 1, "}"], ["Backslash", "\\", 1.5, "|", "mod"]];
+const capsRow: Item[] = [mod("CapsLock", "caps", 1.75), ..."ASDFGHJKL".split("").map(letter), ["Semicolon", ";", 1, ":"], ["Quote", "'", 1, '"'], ["Enter", "enter", 2.25, "", "accent"]];
+const shiftRow = (right: number): Item[] => [mod("ShiftLeft", "shift", 2.25), ..."ZXCVBNM".split("").map(letter), ["Comma", ",", 1, "<"], ["Period", ".", 1, ">"], ["Slash", "/", 1, "?"], mod("ShiftRight", "shift", right)];
+const space: Item = ["Space", "", 6.25];
+const mods3: Item[] = [mod("ControlLeft", "ctrl", 1.25), mod("MetaLeft", "meta", 1.25), mod("AltLeft", "alt", 1.25)];
+const bottomFull: Item[] = [...mods3, space, mod("AltRight", "alt", 1.25), mod("MetaRight", "meta", 1.25), mod("ContextMenu", "menu", 1.25), mod("ControlRight", "ctrl", 1.25)];
+const bottomShort: Item[] = [...mods3, space, mod("AltRight", "alt"), mod("MetaRight", "meta"), mod("ControlRight", "ctrl")];
+const arrows: Item[] = [mod("ArrowLeft", "\u2190"), mod("ArrowDown", "\u2193"), mod("ArrowRight", "\u2192")];
+const up = mod("ArrowUp", "\u2191");
+const fGroups = (gap: number): Item[] => [fkey(1), fkey(2), fkey(3), fkey(4), gap, fkey(5), fkey(6), fkey(7), fkey(8), gap, fkey(9), fkey(10), fkey(11), fkey(12)];
+const nav = (codes: [string, string][]): Item[] => codes.map(([c, l]) => mod(c, l));
+const pad = (n: number): Item => ["Numpad" + n, String(n)];
+
+export interface Layout {
+  id: string;
+  /** Size name as printed on the board, e.g. "75%". */
+  name: string;
+  keys: KeyDef[];
+  /** Key field size in key units. */
+  field: { w: number; d: number };
+  /** Where the volume knob sits (cap-centre units), if the board has one. */
+  knob: [number, number] | null;
+}
+
+/** Tenkeyless: the full main block, function row and navigation cluster, no number pad. */
+function tkl(): KeyDef[] {
+  return [
+    ...row(0, 0, 0, [esc, 1, ...fGroups(0.5), 0.25, ...nav([["PrintScreen", "prtsc"], ["ScrollLock", "scrlk"], ["Pause", "pause"]])]),
+    ...row(1.5, 1, 0, [...numRow(["Backquote", "`", 1, "~"]), 0.25, ...nav([["Insert", "ins"], ["Home", "home"], ["PageUp", "pgup"]])]),
+    ...row(2.5, 2, 0, [...tabRow, 0.25, ...nav([["Delete", "del"], ["End", "end"], ["PageDown", "pgdn"]])]),
+    ...row(3.5, 3, 0, capsRow),
+    ...row(4.5, 4, 0, [...shiftRow(2.75), 1.25, up]),
+    ...row(5.5, 5, 0, [...bottomFull, 0.25, ...arrows]),
+  ];
+}
+
+export const LAYOUTS: Layout[] = [
+  {
+    id: "60", name: "60%", knob: null, field: { w: 15, d: 5 },
+    keys: [
+      ...row(0, 1, 0, numRow(esc)),
+      ...row(1, 2, 0, tabRow),
+      ...row(2, 3, 0, capsRow),
+      ...row(3, 4, 0, shiftRow(2.75)),
+      ...row(4, 5, 0, bottomFull),
+    ],
+  },
+  {
+    id: "65", name: "65%", knob: null, field: { w: 16, d: 5 },
+    keys: [
+      ...row(0, 1, 0, [...numRow(esc), ["Backquote", "`", 1, "~", "mod"]]),
+      ...row(1, 2, 0, [...tabRow, mod("Delete", "del")]),
+      ...row(2, 3, 0, [...capsRow, mod("PageUp", "pgup")]),
+      ...row(3, 4, 0, [...shiftRow(1.75), up, mod("PageDown", "pgdn")]),
+      ...row(4, 5, 0, [...bottomShort, ...arrows]),
+    ],
+  },
+  {
+    id: "75", name: "75%", knob: [15.75, 0.5], field: { w: 16.25, d: 6.25 },
+    keys: [
+      ...row(0, 0, 0, [esc, 0.25, ...fGroups(0.25), 0.25, mod("Delete", "del")]),
+      ...row(1.25, 1, 0, [...numRow(["Backquote", "`", 1, "~"]), 0.25, mod("Home", "home")]),
+      ...row(2.25, 2, 0, [...tabRow, 0.25, mod("PageUp", "pgup")]),
+      ...row(3.25, 3, 0, [...capsRow, 0.25, mod("PageDown", "pgdn")]),
+      ...row(4.25, 4, 0, [...shiftRow(1.75), 0.25, up, mod("End", "end")]),
+      ...row(5.25, 5, 0, [...bottomShort, 0.25, ...arrows]),
+    ],
+  },
+  { id: "tkl", name: "TKL", knob: null, field: { w: 18.25, d: 6.5 }, keys: tkl() },
+  {
+    id: "full", name: "100%", knob: [20.5, 0.5], field: { w: 22.5, d: 6.5 },
+    keys: [
+      ...tkl(),
+      ...row(1.5, 1, 18.5, [mod("NumLock", "num"), ["NumpadDivide", "/", 1, "", "mod"], ["NumpadMultiply", "*", 1, "", "mod"], ["NumpadSubtract", "-", 1, "", "mod"]]),
+      ...row(2.5, 2, 18.5, [pad(7), pad(8), pad(9), ["NumpadAdd", "+", 1, "", "mod", 2]]),
+      ...row(3.5, 3, 18.5, [pad(4), pad(5), pad(6)]),
+      ...row(4.5, 4, 18.5, [pad(1), pad(2), pad(3), ["NumpadEnter", "enter", 1, "", "accent", 2]]),
+      ...row(5.5, 5, 18.5, [["Numpad0", "0", 2], ["NumpadDecimal", "."]]),
+    ],
+  },
 ];
 
-/** Key field size in key units. */
-export const FIELD = { w: 16.25, d: 6.25 };
+export const LAYOUT_INDEX: Record<string, Layout> = Object.fromEntries(LAYOUTS.map((l) => [l.id, l]));
 
-export const INDEX: Record<string, number> = Object.fromEntries(KEYS.map((k, i) => [k.code, i]));
+function indexOf(keys: readonly KeyDef[]): Record<string, number> {
+  return Object.fromEntries(keys.map((k, i) => [k.code, i]));
+}
+
+// The active layout. These are live bindings: every importer sees the new board after setLayout().
+export let LAYOUT: Layout = LAYOUT_INDEX["75"];
+export let KEYS: readonly KeyDef[] = LAYOUT.keys;
+export let FIELD = LAYOUT.field;
+export let INDEX: Record<string, number> = indexOf(KEYS);
+
+export function setLayout(id: string) {
+  LAYOUT = LAYOUT_INDEX[id] ?? LAYOUT_INDEX["75"];
+  KEYS = LAYOUT.keys;
+  FIELD = LAYOUT.field;
+  INDEX = indexOf(KEYS);
+}
 
 const ALIASES: Record<string, string> = {
   IntlBackslash: "Backslash", IntlRo: "Slash", IntlYen: "Backslash", NumpadEnter: "Enter",
@@ -57,6 +148,8 @@ const ALIASES: Record<string, string> = {
 /** Maps a KeyboardEvent.code onto a key on this board, or "" if it has none. */
 export function resolve(code: string): string {
   if (code in INDEX) return code;
+  // Compact boards put Escape where the backquote key usually is.
+  if (code === "Backquote" && "Escape" in INDEX) return "Escape";
   if (/^Numpad\d$/.test(code)) return "Digit" + code.slice(6);
   return ALIASES[code] || "";
 }
@@ -70,12 +163,15 @@ export function codeForChar(ch: string): string {
   return k ? k.code : "";
 }
 
+const NUMPAD_CHARS: Record<string, string> = { NumLock: "", NumpadDivide: "/", NumpadMultiply: "*", NumpadSubtract: "-", NumpadAdd: "+", NumpadDecimal: "." };
+
 /** The character a key types on a US layout, or "" for keys that type nothing. */
 export function charFor(code: string, shift: boolean, caps: boolean): string {
   const k = KEYS[INDEX[code]];
   if (!k) return "";
   if (code === "Space") return " ";
-  if (code === "Enter") return "\n";
+  if (code === "Enter" || code === "NumpadEnter") return "\n";
+  if (/^Numpad/.test(code)) return NUMPAD_CHARS[code] ?? k.label;
   if (/^Key/.test(code)) return shift !== caps ? k.label : k.label.toLowerCase();
   return k.alt ? (shift ? k.alt : k.label) : "";
 }

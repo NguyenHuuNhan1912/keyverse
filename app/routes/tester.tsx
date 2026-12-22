@@ -2,7 +2,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "
 import { useEffect } from "react";
 import type { Route } from "./+types/tester";
 import { useKv, useStore } from "~/keyverse/store";
-import { KEYS } from "~/keyverse/keys";
+import { INDEX, KEYS } from "~/keyverse/keys";
 import { DURATIONS, LANGUAGES, LANG_INDEX } from "~/keyverse/languages";
 import { GhostButton, OutlineButton, PanelTitle, SectionTitle, Segmented, cx } from "~/components/ui";
 import { useNow } from "~/components/TypingDeck";
@@ -58,7 +58,8 @@ function KeyTest() {
   const tested = useKv((s) => s.tested);
   const test = useKv((s) => s.test);
   const held = useKv((s) => Object.keys(s.down).length);
-  const done = Object.keys(tested).length;
+  useKv((s) => s.layout); // the count follows the board size
+  const done = Object.keys(tested).filter((c) => c in INDEX).length;
   const count = KEYS.length;
   const rows: [string, string | number][] = [
     [t("tester.code"), test.code || t("tester.pressAKey")],
