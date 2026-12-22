@@ -1,9 +1,9 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { Engine, webglAvailable } from "./engine";
 import { KEYS, INDEX, THEMES, charFor, codeForChar, resolve } from "./keys";
-import { LIGHT, PROMPTS, QUALITY, type LightCfg, type Quality, type View } from "./config";
+import { LIGHT, QUALITY, type LightCfg, type Quality, type View } from "./config";
 import { KeySound, SOUND, type SoundCfg } from "./sound";
-import { buildText } from "./languages";
+import { LANG_INDEX, buildText } from "./languages";
 
 export interface RunResult { wpm: number; cpm: number; accuracy: number; correct: number; errors: number; seconds: number; best: boolean }
 
@@ -49,7 +49,8 @@ export interface KvState {
   wpm: number;
   composing: boolean;
   focus: boolean;
-  copied: boolean;
+  /** Result of the last Copy text press, shown on the button for a moment. */
+  copied: "" | "ok" | "fail" | "empty";
   practice: boolean;
   prompt: number;
   down: Record<string, true>;
@@ -75,7 +76,7 @@ export class KeyverseStore {
     cfg: { ...LIGHT }, over: {}, theme: "matcha", matchLight: true, quality: { ...QUALITY }, sound: { ...SOUND },
     testTab: "keys", run: { lang: "en", duration: 30, phase: "idle", text: "", startAt: 0, result: null, best: {} },
     paint: "#A3E635", sel: [], pop: null,
-    text: "", mir: { a: "", ins: "", ghost: "", b: "", n: 0, g: 0 }, wpm: 0, composing: false, focus: false, copied: false,
+    text: "", mir: { a: "", ins: "", ghost: "", b: "", n: 0, g: 0 }, wpm: 0, composing: false, focus: false, copied: "",
     practice: false, prompt: 0,
     down: {}, last: "", lastId: 0, caps: false, sticky: false, tested: {},
     test: { code: "", key: "", loc: "", hold: "", max: 0 },
@@ -322,11 +323,28 @@ export class KeyverseStore {
   }
 
   async copy() {
-    try { await navigator.clipboard.writeText(this.state.text); }
-    catch { if (!this.ta) return; this.ta.focus(); this.ta.select(); document.execCommand("copy"); }
-    this.set({ copied: true });
-    this.later("copy", 1400, () => this.set({ copied: false }));
+    const text = this.state.text;
+    let ok = false;
+    if (text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; }
+      } catch { /* fall back below */ }
+      if (!ok) {
+        // Older browsers and plain-http pages: copy from a hidden field so the typing area keeps its caret.
+        const tmp = document.createElement("textarea");
+        tmp.value = text;
+        tmp.setAttribute("readonly", "");
+        tmp.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
+        document.body.appendChild(tmp);
+        tmp.select();
+        try { ok = document.execCommand("copy"); } catch { ok = false; }
+        tmp.remove();
+      }
+    }
+    this.set({ copied: !text ? "empty" : ok ? "ok" : "fail" });
+    this.later("copy", 1400, () => this.set({ copied: "" }));
   }
+
 
   setPractice(on: boolean) {
     if (on) this.stopRun();
@@ -342,6 +360,8 @@ export class KeyverseStore {
   }
 
   setRunOpts(patch: { lang?: string; duration?: number }) {
+    // Practice sentences follow the language too: start the new one from the top.
+    if (patch.lang && patch.lang !== this.state.run.lang && this.state.practice) { this.set({ prompt: 0 }); this.setText(""); }
     this.set((s) => ({ run: { ...s.run, ...patch, phase: s.run.phase === "done" ? "idle" : s.run.phase } }));
     this.save();
   }
@@ -395,7 +415,7 @@ export class KeyverseStore {
   }
 
   nextPrompt() {
-    this.set((s) => ({ prompt: (s.prompt + 1) % PROMPTS.length }));
+    this.set((s) => ({ prompt: (s.prompt + 1) % (LANG_INDEX[s.run.lang] ?? LANG_INDEX.en).sentences.length }));
     this.setText("");
   }
 

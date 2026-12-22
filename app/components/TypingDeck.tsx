@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useKv, useStore } from "~/keyverse/store";
-import { PROMPTS } from "~/keyverse/config";
+import { LANG_INDEX } from "~/keyverse/languages";
+import { useT } from "~/keyverse/i18n";
 
 export function TypingDeck() {
   return (
@@ -29,13 +30,18 @@ function useTarget() {
   const prompt = useKv((s) => s.prompt);
   const phase = useKv((s) => s.run.phase);
   const runText = useKv((s) => s.run.text);
+  const lang = useKv((s) => s.run.lang);
   const testing = phase === "ready" || phase === "running";
   if (testing) return { target: runText, key: "run" + runText.length + runText.slice(0, 12), testing };
-  if (practice) return { target: PROMPTS[prompt], key: "p" + prompt, testing };
+  if (practice) {
+    const list = (LANG_INDEX[lang] ?? LANG_INDEX.en).sentences;
+    return { target: list[prompt % list.length].normalize("NFC"), key: "p" + lang + prompt, testing };
+  }
   return null;
 }
 
 function PromptLine({ target, id }: { target: string; id: string }) {
+  const t = useT();
   const text = useKv((s) => s.text);
   const box = useRef<HTMLParagraphElement>(null);
   const cur = useRef<HTMLSpanElement>(null);
@@ -62,7 +68,7 @@ function PromptLine({ target, id }: { target: string; id: string }) {
     <motion.p
       key={id}
       ref={box}
-      aria-label="Text to type"
+      aria-label={t("deck.textToType")}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       className="no-scrollbar relative m-0 max-h-[72px] overflow-hidden font-mono text-base leading-6 text-muted"
@@ -75,18 +81,20 @@ function PromptLine({ target, id }: { target: string; id: string }) {
 }
 
 function RunClock() {
+  const t = useT();
   const run = useKv((s) => s.run);
   const now = useNow(run.phase === "running", 100);
   const left = run.phase === "running" ? Math.max(0, run.duration - (now - run.startAt) / 1000) : run.duration;
   return (
     <span className={left <= 5 && run.phase === "running" ? "text-rose-300" : "text-lime"}>
-      <strong className="font-semibold">{Math.ceil(left)}s</strong> {run.phase === "ready" ? "starts with your first key" : "left"}
+      <strong className="font-semibold">{Math.ceil(left)}s</strong> {run.phase === "ready" ? t("deck.startsOnKey") : t("deck.left")}
     </span>
   );
 }
 
 function LiveTyping() {
   const store = useStore();
+  const t = useT();
   const focus = useKv((s) => s.focus);
   const mir = useKv((s) => s.mir);
   const text = useKv((s) => s.text);
@@ -135,7 +143,7 @@ function LiveTyping() {
         <textarea
           ref={taRef}
           aria-label="Typing area"
-          placeholder={goal?.testing ? "Type the text above. The clock starts with your first key." : "Welcome to Keyverse. Click here and start typing."}
+          placeholder={goal?.testing ? t("deck.placeholderTest") : t("deck.placeholder")}
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="off"
@@ -151,22 +159,22 @@ function LiveTyping() {
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
         <div className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-[13px] text-muted">
           {goal?.testing && <RunClock />}
-          <Stat value={[...typed].length} label="characters" />
-          <Stat value={wpm} label="WPM" />
-          {goal && <Stat value={accuracy} label="accuracy" />}
-          <Stat value={held} label={held === 1 ? "active key" : "active keys"} />
-          {composing && <span className="text-lime">Composing</span>}
+          <Stat value={[...typed].length} label={t("deck.characters")} />
+          <Stat value={wpm} label={t("deck.wpm")} />
+          {goal && <Stat value={accuracy} label={t("deck.accuracy")} />}
+          <Stat value={held} label={t(held === 1 ? "deck.activeKey" : "deck.activeKeys")} />
+          {composing && <span className="text-lime">{t("deck.composing")}</span>}
         </div>
         <div className="flex gap-1.5">
-          <motion.button type="button" whileTap={{ scale: 0.95 }} onClick={() => store.copy()} className="min-h-9 rounded-lg border-0 bg-edge px-3.5 text-[13px]">
+          <motion.button type="button" whileTap={{ scale: 0.95 }} onClick={() => store.copy()} className={"min-h-9 rounded-lg border-0 bg-edge px-3.5 text-[13px] " + (copied === "fail" ? "text-rose-300" : copied === "ok" ? "text-lime" : "")}>
             <AnimatePresence mode="wait" initial={false}>
-              <motion.span key={copied ? "c" : "n"} className="inline-block" initial={{ y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -6, opacity: 0 }} transition={{ duration: 0.15 }}>
-                {copied ? "Copied" : "Copy text"}
+              <motion.span key={copied || "n"} className="inline-block" initial={{ y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -6, opacity: 0 }} transition={{ duration: 0.15 }}>
+                {copied === "ok" ? t("deck.copied") : copied === "fail" ? t("deck.copyFailed") : copied === "empty" ? t("deck.nothing") : t("deck.copy")}
               </motion.span>
             </AnimatePresence>
           </motion.button>
           <motion.button type="button" whileTap={{ scale: 0.95 }} onClick={() => store.setText("")} className="min-h-9 rounded-lg border-0 bg-edge px-3.5 text-[13px]">
-            Clear text
+            {t("deck.clear")}
           </motion.button>
         </div>
       </div>

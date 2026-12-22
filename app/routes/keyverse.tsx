@@ -6,6 +6,7 @@ import { KeyverseStore, KvContext, useKv, useStore, type TabId } from "~/keyvers
 import { Header, TABS } from "~/components/Header";
 import { Stage } from "~/components/Stage";
 import { TypingDeck } from "~/components/TypingDeck";
+import { useLang, useT } from "~/keyverse/i18n";
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -41,6 +42,15 @@ function Shell() {
 
   // The route decides which panel is open, and with it what a click on the board does.
   useEffect(() => store.setTab(tabFor(pathname)), [store, pathname]);
+
+  // The page title and <html lang> follow the chosen language.
+  const lang = useLang();
+  const t = useT();
+  useEffect(() => {
+    const tab = TABS.find((x) => x.id === tabFor(pathname)) ?? TABS[0];
+    document.title = tab.id === "studio" ? "Keyverse" : `${t(tab.label)} · Keyverse`;
+    document.documentElement.lang = lang === "zh" ? "zh-Hans" : lang;
+  }, [pathname, lang, t]);
 
   // Every physical key moves its twin, wherever focus is on the page.
   useEffect(() => {
