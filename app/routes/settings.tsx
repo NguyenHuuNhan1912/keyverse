@@ -4,6 +4,7 @@ import { ACCENT, type Quality } from "~/keyverse/config";
 import { OutlineButton, PanelTitle, SectionTitle, Slider } from "~/components/ui";
 import { SoundControls } from "~/components/SoundControls";
 import { useT, type MessageKey } from "~/keyverse/i18n";
+import { LayoutPicker } from "~/components/LayoutPicker";
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Settings · Keyverse" }];
@@ -18,6 +19,10 @@ export default function Settings() {
   return (
     <div className="flex flex-col gap-3.5">
       <PanelTitle>{t("settings.title")}</PanelTitle>
+      <div className="flex flex-col gap-2.5">
+        <SectionTitle>{t("layout.title")}</SectionTitle>
+        <LayoutPicker id="layout-settings" />
+      </div>
       <div className="flex flex-col">
         {TOGGLES.map(([id, label]) => (
           <label key={id} className="flex min-h-12 items-center justify-between gap-3 border-b border-line">

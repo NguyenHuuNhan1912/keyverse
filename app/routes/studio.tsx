@@ -4,6 +4,7 @@ import { useKv, useStore } from "~/keyverse/store";
 import { MODES } from "~/keyverse/config";
 import { GhostButton, Option, PanelTitle, SectionTitle } from "~/components/ui";
 import { useT, type MessageKey } from "~/keyverse/i18n";
+import { LayoutPicker } from "~/components/LayoutPicker";
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Studio · Keyverse" }];
@@ -31,6 +32,10 @@ export default function Studio() {
             <GhostButton onClick={() => store.nextPrompt()} className="w-full">{t("studio.next")}</GhostButton>
           </motion.div>
         )}
+      </div>
+      <div className="flex flex-col gap-2">
+        <SectionTitle>{t("layout.title")}</SectionTitle>
+        <LayoutPicker id="layout-studio" />
       </div>
       <div className="flex flex-col gap-2">
         <SectionTitle>{t("studio.lighting")}</SectionTitle>

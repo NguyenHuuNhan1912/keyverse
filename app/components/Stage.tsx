@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useKv, useStore } from "~/keyverse/store";
-import { KEYS } from "~/keyverse/keys";
+import { KEYS, LAYOUT } from "~/keyverse/keys";
 import { SWATCHES, type View } from "~/keyverse/config";
 import { Swatches, cx } from "./ui";
 import { useT, type MessageKey } from "~/keyverse/i18n";
@@ -55,6 +55,7 @@ function LastKey() {
   const held = useKv((s) => Object.keys(s.down).length);
   const focus = useKv((s) => s.focus);
   const noGL = useKv((s) => s.noGL);
+  useKv((s) => s.layout); // re-render with the new board
   const status = noGL ? t("stage.no3d") : held ? t(held === 1 ? "stage.keyDown" : "stage.keysDown", { n: held }) : focus ? t("stage.listening") : t("stage.connect");
   const color = held ? "#A3E635" : focus ? "#D9F99D" : "#F5F7FA";
   return (
@@ -77,7 +78,7 @@ function LastKey() {
         <motion.span key={status} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} style={{ color }}>
           {status}
         </motion.span>
-        <span className="text-muted">{t("stage.layout", { n: KEYS.length })}</span>
+        <span className="text-muted">{t("stage.layout", { layout: LAYOUT.name, n: KEYS.length })}</span>
       </motion.div>
     </div>
   );
