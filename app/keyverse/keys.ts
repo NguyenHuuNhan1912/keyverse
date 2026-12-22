@@ -132,12 +132,13 @@ export const THEMES: Record<string, Theme> = {
   bubblegum: { name: "Bubblegum", hint: "Pastel blue and candy pink", body: "#a5d8ff", trim: "#FF8FAB", plate: "#1d2a3a", alpha: "#fff0f6", mod: "#bde0fe", accent: "#FF8FAB", ink: "#5c3b6f", inkAccent: "#3d0a1c", modInk: "#33415c", metal: 0.2, rough: 0.5, glow: ["#FF8FAB", "#8ECAE6"] },
 };
 
+/** Group ids are translated as `group.<id>`; theme hints as `theme.<id>`. */
 export const THEME_GROUPS: [string, string[]][] = [
-  ["Signature", ["matcha", "obsidian", "glacier", "ultraviolet", "volt"]],
-  ["Martial arts & anime", ["shinobi", "vovinam", "kickboxing", "samurai"]],
-  ["Vietnam & food", ["tet", "caphe", "mintchoco"]],
-  ["Nature", ["sakura", "ocean", "forest", "sunset"]],
-  ["Retro & neon", ["retro", "midnight", "cyberpunk", "bubblegum"]],
+  ["signature", ["matcha", "obsidian", "glacier", "ultraviolet", "volt"]],
+  ["martial", ["shinobi", "vovinam", "kickboxing", "samurai"]],
+  ["vietnam", ["tet", "caphe", "mintchoco"]],
+  ["nature", ["sakura", "ocean", "forest", "sunset"]],
+  ["retro", ["retro", "midnight", "cyberpunk", "bubblegum"]],
 ];
 
 export const THEME_LIST: [string, string][] = THEME_GROUPS.flatMap(([, ids]) => ids.map((id): [string, string] => [id, THEMES[id].name]));

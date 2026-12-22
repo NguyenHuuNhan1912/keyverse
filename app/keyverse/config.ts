@@ -41,11 +41,5 @@ export const PALETTES: [string, string, string][] = [
   ["Ember", "#F43F5E", "#FBBF24"], ["Matcha", "#4D7C0F", "#D9F99D"], ["Moon", "#64748B", "#F5F7FA"],
 ];
 
-export const PROMPTS = [
-  "Good switches make a quiet promise on every press.",
-  "Lube the stems, tune the stabs, then listen to the room.",
-  "Bàn phím này sáng lên theo từng nhịp gõ của bạn.",
-  "Twelve grams of brass and a spring can feel like music.",
-];
 
 export const ACCENT = "#A3E635";

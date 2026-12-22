@@ -4,6 +4,7 @@ import { useKv, useStore } from "~/keyverse/store";
 import { ACCENT } from "~/keyverse/config";
 import { THEMES, THEME_GROUPS } from "~/keyverse/keys";
 import { PanelTitle, cx } from "~/components/ui";
+import { useT, type MessageKey } from "~/keyverse/i18n";
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Themes · Keyverse" }];
@@ -11,17 +12,18 @@ export function meta({}: Route.MetaArgs) {
 
 export default function Themes() {
   const store = useStore();
+  const t = useT();
   const theme = useKv((s) => s.theme);
   const matchLight = useKv((s) => s.matchLight);
   let n = 0;
   return (
     <div className="flex flex-col gap-4">
-      <PanelTitle>Themes</PanelTitle>
-      <p className="m-0 text-muted">Case, caps, cable and trim. {Object.keys(THEMES).length} looks to choose from.</p>
+      <PanelTitle>{t("themes.title")}</PanelTitle>
+      <p className="m-0 text-muted">{t("themes.intro", { n: Object.keys(THEMES).length })}</p>
       <label className="flex min-h-11 items-center justify-between gap-3 rounded-[10px] bg-raise px-3.5 py-2 text-[13px]">
         <span className="flex flex-col leading-tight">
-          <span className="text-sm text-fg">Match lighting</span>
-          <span className="text-muted">The LEDs take the theme's colours</span>
+          <span className="text-sm text-fg">{t("themes.match")}</span>
+          <span className="text-muted">{t("themes.matchHint")}</span>
         </span>
         <input
           type="checkbox"
@@ -33,9 +35,9 @@ export default function Themes() {
       </label>
       {THEME_GROUPS.map(([group, ids]) => (
         <section key={group} className="flex flex-col gap-2">
-          <h2 className="m-0 font-mono text-[11px] font-semibold tracking-[0.12em] text-faint uppercase">{group}</h2>
+          <h2 className="m-0 font-mono text-[11px] font-semibold tracking-[0.12em] text-faint uppercase">{t(`group.${group}` as MessageKey)}</h2>
           {ids.map((id) => {
-            const t = THEMES[id];
+            const th = THEMES[id];
             const on = theme === id;
             const i = n++;
             return (
@@ -55,17 +57,17 @@ export default function Themes() {
               >
                 <span className="flex min-w-0 flex-col gap-0.5 leading-tight">
                   <span className="flex items-center gap-1.5 font-semibold">
-                    <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: t.glow[0], boxShadow: `0 0 8px ${t.glow[0]}` }} />
-                    {t.name}
+                    <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: th.glow[0], boxShadow: `0 0 8px ${th.glow[0]}` }} />
+                    {th.name}
                   </span>
-                  <span className="text-[12px] text-muted">{t.hint}</span>
+                  <span className="text-[12px] text-muted">{t(`theme.${id}` as MessageKey)}</span>
                 </span>
-                <span aria-hidden="true" className="flex shrink-0 gap-[3px] rounded-[7px] p-[4px]" style={{ background: t.body, boxShadow: `inset 0 -2px 0 ${t.trim}` }}>
-                  {[t.accent, t.alpha, t.alpha, t.mod].map((c, j) => (
+                <span aria-hidden="true" className="flex shrink-0 gap-[3px] rounded-[7px] p-[4px]" style={{ background: th.body, boxShadow: `inset 0 -2px 0 ${th.trim}` }}>
+                  {[th.accent, th.alpha, th.alpha, th.mod].map((c, j) => (
                     <motion.span
                       key={j}
                       className="grid h-[20px] w-[20px] place-items-center rounded-[5px] font-mono text-[9px] font-bold"
-                      style={{ background: c, color: j === 0 ? t.inkAccent : j === 3 ? (t.modInk ?? t.ink) : t.ink }}
+                      style={{ background: c, color: j === 0 ? th.inkAccent : j === 3 ? (th.modInk ?? th.ink) : th.ink }}
                       animate={on ? { y: [0, -3, 0] } : { y: 0 }}
                       transition={{ delay: j * 0.06, duration: 0.35 }}
                     >

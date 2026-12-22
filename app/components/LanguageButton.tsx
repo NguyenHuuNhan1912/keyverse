@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useKv, useStore } from "~/keyverse/store";
 import { DURATIONS, LANGUAGES, LANG_INDEX } from "~/keyverse/languages";
 import { Segmented, cx } from "./ui";
+import { useT, type MessageKey } from "~/keyverse/i18n";
 
 function GlobeIcon() {
   return (
@@ -18,6 +19,7 @@ function GlobeIcon() {
 /** Header button: pick the typing-test language and start a test from anywhere. */
 export function LanguageButton() {
   const store = useStore();
+  const t = useT();
   const navigate = useNavigate();
   const lang = useKv((s) => s.run.lang);
   const duration = useKv((s) => s.run.duration);
@@ -52,7 +54,7 @@ export function LanguageButton() {
     <div ref={ref} className="relative">
       <motion.button
         type="button"
-        aria-label={`Typing language: ${info?.english ?? "English"}`}
+        aria-label={`${t("lang.button")}: ${info?.name ?? "English"}`}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((o) => !o)}
@@ -66,15 +68,18 @@ export function LanguageButton() {
         {open && (
           <motion.div
             role="dialog"
-            aria-label="Typing language"
+            aria-label={t("lang.title")}
             initial={{ opacity: 0, y: -6, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 500, damping: 34 }}
             className="absolute top-[calc(100%+8px)] right-0 z-50 box-border flex w-[320px] origin-top-right flex-col gap-3 rounded-[14px] border border-edge bg-panel p-4 shadow-[0_18px_40px_rgba(0,0,0,.55)]"
           >
-            <h2 className="m-0 text-sm font-semibold">Typing language</h2>
-            <div role="group" aria-label="Language" className="grid grid-cols-2 gap-1.5">
+            <div className="flex flex-col gap-0.5">
+              <h2 className="m-0 text-sm font-semibold">{t("lang.title")}</h2>
+              <p className="m-0 text-xs text-muted">{t("lang.subtitle")}</p>
+            </div>
+            <div role="group" aria-label={t("lang.title")} className="grid grid-cols-2 gap-1.5">
               {LANGUAGES.map((l) => {
                 const on = l.id === lang;
                 return (
@@ -98,10 +103,10 @@ export function LanguageButton() {
                 );
               })}
             </div>
-            {info?.needs && <p className="m-0 text-xs text-[#D9F99D]">{info.needs}</p>}
+            {info?.needs && <p className="m-0 text-xs text-[#D9F99D]">{t(`needs.${info.id}` as MessageKey)}</p>}
             <Segmented
               id="hdr-duration"
-              label="Duration"
+              label={t("lang.duration")}
               size="sm"
               value={String(duration)}
               options={DURATIONS.map(([s, t]) => [String(s), t])}
@@ -113,7 +118,7 @@ export function LanguageButton() {
               whileTap={{ scale: 0.97 }}
               className="min-h-11 rounded-lg border-0 bg-lime font-semibold text-ink"
             >
-              Start typing in {info?.name ?? "English"}
+              {t("lang.start", { name: info?.name ?? "English" })}
             </motion.button>
           </motion.div>
         )}

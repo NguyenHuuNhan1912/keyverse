@@ -18,47 +18,57 @@
   --color-violet: #8b5cf6;
 }
 
-html,
-body {
-  margin: 0;
-  background: var(--color-ink);
-  color: var(--color-fg);
-  color-scheme: dark;
-}
+/* Base element styles live in the base layer, so Tailwind utilities (font-mono, text-xl…) always win over them. */
+@layer base {
+  html,
+  body {
+    margin: 0;
+    background: var(--color-ink);
+    color: var(--color-fg);
+    color-scheme: dark;
+  }
 
-body {
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.4;
-  -webkit-font-smoothing: antialiased;
-}
+  body {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
-  color: inherit;
-}
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
 
-button {
-  cursor: pointer;
-}
+  button {
+    cursor: pointer;
+  }
 
-button:not(:disabled):hover {
-  filter: brightness(1.18);
-}
+  button:not(:disabled):hover {
+    filter: brightness(1.18);
+  }
 
-button:focus-visible,
-input:focus-visible,
-a:focus-visible {
-  outline: 2px solid var(--color-lime);
-  outline-offset: 2px;
-}
+  button:focus-visible,
+  input:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--color-lime);
+    outline-offset: 2px;
+  }
 
-textarea::placeholder {
-  color: var(--color-faint);
-  -webkit-text-fill-color: var(--color-faint);
+  textarea::placeholder {
+    color: var(--color-faint);
+    -webkit-text-fill-color: var(--color-faint);
+  }
+
+  /* The text area draws only the caret and selection; the mirror underneath shows the letters. */
+  textarea::selection {
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    background: rgba(163, 230, 53, 0.32);
+  }
 }
 
 .no-scrollbar {
