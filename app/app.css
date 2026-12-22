@@ -1,15 +1,127 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: "Geist", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-ink: #080a0f;
+  --color-panel: #0e121a;
+  --color-line: #1a2230;
+  --color-edge: #202a39;
+  --color-raise: #151b26;
+  --color-chip: #283447;
+  --color-fg: #f5f7fa;
+  --color-muted: #a5adba;
+  --color-faint: #8b94a5;
+  --color-cyan: #22d3ee;
+  --color-lime: #a3e635;
+  --color-violet: #8b5cf6;
 }
 
 html,
 body {
-  @apply bg-white dark:bg-gray-950;
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-fg);
+  color-scheme: dark;
+}
 
-  @media (prefers-color-scheme: dark) {
-    color-scheme: dark;
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:not(:disabled):hover {
+  filter: brightness(1.18);
+}
+
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-lime);
+  outline-offset: 2px;
+}
+
+textarea::placeholder {
+  color: var(--color-faint);
+  -webkit-text-fill-color: var(--color-faint);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-chip) transparent;
+}
+
+input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type="color"]::-webkit-color-swatch {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+}
+input[type="color"]::-moz-color-swatch {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+}
+
+/* Typing mirror: a fresh character lights up, a deleted one fades out. */
+@keyframes kv-in {
+  from {
+    color: var(--color-lime);
+    opacity: 0.1;
+    text-shadow: 0 0 18px var(--color-lime);
+  }
+}
+@keyframes kv-out {
+  from {
+    opacity: 0.9;
+    color: #d9f99d;
+    text-shadow: 0 0 16px var(--color-lime);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.kv-in {
+  animation: kv-in 0.38s ease-out;
+}
+.kv-out {
+  animation: kv-out 0.32s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kv-in,
+  .kv-out {
+    animation: none;
   }
 }
