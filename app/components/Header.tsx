@@ -10,6 +10,7 @@ export const TABS = [
   { to: "/tester", id: "tester", label: "nav.tester" },
   { to: "/rgb", id: "rgb", label: "nav.rgb" },
   { to: "/themes", id: "themes", label: "nav.themes" },
+  { to: "/builder", id: "builder", label: "nav.builder" },
   { to: "/settings", id: "settings", label: "nav.settings" },
 ] as const satisfies readonly { to: string; id: string; label: MessageKey }[];
 

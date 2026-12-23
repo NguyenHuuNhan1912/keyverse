@@ -8,4 +8,5 @@ export default [
     route("themes", "routes/themes.tsx"),
     route("settings", "routes/settings.tsx"),
   ]),
+  route("builder", "routes/builder.tsx"),
 ] satisfies RouteConfig;

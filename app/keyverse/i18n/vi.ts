@@ -6,6 +6,7 @@ export const vi: Messages = {
   "nav.tester": "Kiểm tra phím",
   "nav.rgb": "RGB Studio",
   "nav.themes": "Giao diện",
+  "nav.builder": "Tự lắp phím",
   "nav.settings": "Cài đặt",
   "nav.home": "Trang chủ Keyverse",
 

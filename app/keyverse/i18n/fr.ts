@@ -6,6 +6,7 @@ export const fr: Messages = {
   "nav.tester": "Test du clavier",
   "nav.rgb": "RGB Studio",
   "nav.themes": "Thèmes",
+  "nav.builder": "Atelier",
   "nav.settings": "Réglages",
   "nav.home": "Accueil Keyverse",
 
