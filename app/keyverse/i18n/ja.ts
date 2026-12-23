@@ -6,6 +6,7 @@ export const ja: Messages = {
   "nav.tester": "キーボードテスター",
   "nav.rgb": "RGB Studio",
   "nav.themes": "テーマ",
+  "nav.builder": "ビルダー",
   "nav.settings": "設定",
   "nav.home": "Keyverse ホーム",
 

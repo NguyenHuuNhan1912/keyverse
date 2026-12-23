@@ -6,6 +6,7 @@ export const zh: Messages = {
   "nav.tester": "键盘测试",
   "nav.rgb": "RGB Studio",
   "nav.themes": "主题",
+  "nav.builder": "键盘组装",
   "nav.settings": "设置",
   "nav.home": "Keyverse 首页",
 
