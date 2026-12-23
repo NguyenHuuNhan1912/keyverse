@@ -8,6 +8,7 @@ export const en = {
   "nav.tester": "Keyboard Tester",
   "nav.rgb": "RGB Studio",
   "nav.themes": "Themes",
+  "nav.builder": "Builder",
   "nav.settings": "Settings",
   "nav.home": "Keyverse home",
 
